@@ -1,0 +1,268 @@
+/*
+ * Smart Hospital Patient Record Management System
+ * ------------------------------------------------
+ * Data Structures used:
+ *   1. Singly Linked List -> stores all patients (dynamic insertion/deletion, display all)
+ *   2. Hash Table         -> fast search by unique Patient ID
+ *   3. Collision handling -> Chaining (each hash slot holds a linked chain via hashNext)
+ *
+ * Features: Register, Search, Display All, Delete, Show Hash Table, Exit
+ */
+
+#include <iostream>
+#include <string>
+#include <limits>
+using namespace std;
+
+struct Patient
+{
+    int id;
+    string name;
+    int age;
+    string disease;
+    Patient* next;      // Linked List pointer (all patients)
+    Patient* hashNext;  // Hash Table chain pointer (collision resolution)
+};
+
+Patient* head = NULL;
+const int SIZE = 10;
+Patient* hashTable[SIZE] = {NULL};
+int totalPatients = 0;
+
+// ---------------------- Helpers ----------------------
+
+int hashFunction(int id)
+{
+    return ((id % SIZE) + SIZE) % SIZE;   // safe even for negative IDs
+}
+
+// Read an integer safely (handles non-numeric input)
+int readInt(const string& prompt)
+{
+    int value;
+    while (true)
+    {
+        cout << prompt;
+        if (cin >> value)
+        {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return value;
+        }
+        cout << "Invalid input! Please enter a number.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+// Find patient using Hash Table (average O(1))
+Patient* findPatient(int id)
+{
+    Patient* temp = hashTable[hashFunction(id)];
+    while (temp != NULL)
+    {
+        if (temp->id == id)
+            return temp;
+        temp = temp->hashNext;
+    }
+    return NULL;
+}
+
+void printPatient(const Patient* p)
+{
+    cout << "Patient ID : " << p->id << endl;
+    cout << "Name       : " << p->name << endl;
+    cout << "Age        : " << p->age << endl;
+    cout << "Disease    : " << p->disease << endl;
+}
+
+// ---------------------- Operations ----------------------
+
+void registerPatient()
+{
+    int id = readInt("Enter Patient ID: ");
+
+    if (id <= 0)
+    {
+        cout << "Patient ID must be a positive number!\n";
+        return;
+    }
+
+    // Duplicate check using hash table
+    if (findPatient(id) != NULL)
+    {
+        cout << "Patient ID already exists!\n";
+        return;
+    }
+
+    Patient* p = new Patient;
+    p->id = id;
+
+    cout << "Enter Patient Name: ";
+    getline(cin, p->name);
+
+    p->age = readInt("Enter Age: ");
+    while (p->age <= 0 || p->age > 120)
+    {
+        cout << "Please enter a valid age (1-120).\n";
+        p->age = readInt("Enter Age: ");
+    }
+
+    cout << "Enter Disease: ";
+    getline(cin, p->disease);
+
+    // Insert at beginning of Linked List
+    p->next = head;
+    head = p;
+
+    // Insert into Hash Table using Chaining
+    int index = hashFunction(id);
+    p->hashNext = hashTable[index];
+    hashTable[index] = p;
+
+    totalPatients++;
+    cout << "Patient registered successfully!\n";
+}
+
+void searchPatient()
+{
+    int id = readInt("Enter Patient ID to search: ");
+    Patient* p = findPatient(id);
+
+    if (p != NULL)
+    {
+        cout << "\nPatient Found!\n";
+        printPatient(p);
+    }
+    else
+    {
+        cout << "Patient not found!\n";
+    }
+}
+
+void displayPatients()
+{
+    if (head == NULL)
+    {
+        cout << "No patient records available.\n";
+        return;
+    }
+
+    cout << "\n--- All Patient Records (" << totalPatients << ") ---\n";
+    Patient* temp = head;
+    while (temp != NULL)
+    {
+        cout << endl;
+        printPatient(temp);
+        temp = temp->next;
+    }
+}
+
+void deletePatient()
+{
+    int id = readInt("Enter Patient ID to delete: ");
+
+    if (findPatient(id) == NULL)
+    {
+        cout << "Patient not found!\n";
+        return;
+    }
+
+    // 1. Remove from Hash Table chain
+    int index = hashFunction(id);
+    Patient* curr = hashTable[index];
+    Patient* prev = NULL;
+    while (curr != NULL && curr->id != id)
+    {
+        prev = curr;
+        curr = curr->hashNext;
+    }
+    if (prev == NULL)
+        hashTable[index] = curr->hashNext;
+    else
+        prev->hashNext = curr->hashNext;
+
+    // 2. Remove from Linked List
+    Patient* lcurr = head;
+    Patient* lprev = NULL;
+    while (lcurr != NULL && lcurr->id != id)
+    {
+        lprev = lcurr;
+        lcurr = lcurr->next;
+    }
+    if (lprev == NULL)
+        head = lcurr->next;
+    else
+        lprev->next = lcurr->next;
+
+    // 3. Free memory (curr and lcurr point to the same node)
+    delete lcurr;
+    totalPatients--;
+
+    cout << "Patient record deleted successfully!\n";
+}
+
+// Shows how chaining stores colliding IDs (useful for viva/demo)
+void displayHashTable()
+{
+    cout << "\n--- Hash Table (Chaining) ---\n";
+    for (int i = 0; i < SIZE; i++)
+    {
+        cout << "[" << i << "] ";
+        Patient* temp = hashTable[i];
+        if (temp == NULL)
+            cout << "-> empty";
+        while (temp != NULL)
+        {
+            cout << "-> " << temp->id << " (" << temp->name << ") ";
+            temp = temp->hashNext;
+        }
+        cout << endl;
+    }
+}
+
+// Free all nodes before exiting
+void freeMemory()
+{
+    Patient* temp = head;
+    while (temp != NULL)
+    {
+        Patient* nextNode = temp->next;
+        delete temp;
+        temp = nextNode;
+    }
+    head = NULL;
+    for (int i = 0; i < SIZE; i++)
+        hashTable[i] = NULL;
+}
+
+// ---------------------- Main ----------------------
+
+int main()
+{
+    int choice;
+    do
+    {
+        cout << "\n===== Smart Hospital Management System =====\n";
+        cout << "1. Register Patient\n";
+        cout << "2. Search Patient (by ID)\n";
+        cout << "3. Display All Patients\n";
+        cout << "4. Delete Patient\n";
+        cout << "5. Show Hash Table\n";
+        cout << "6. Exit\n";
+        choice = readInt("Enter your choice: ");
+
+        switch (choice)
+        {
+            case 1: registerPatient(); break;
+            case 2: searchPatient();   break;
+            case 3: displayPatients(); break;
+            case 4: deletePatient();   break;
+            case 5: displayHashTable(); break;
+            case 6: cout << "Exiting program...\n"; break;
+            default: cout << "Invalid choice!\n";
+        }
+    } while (choice != 6);
+
+    freeMemory();
+    return 0;
+}

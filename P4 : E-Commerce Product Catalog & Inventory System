@@ -1,0 +1,459 @@
+/*
+ * E-Commerce Product Catalog & Inventory System  (all-in-one code)
+ * ---------------------------------------------------------------
+ * - Linked List  : stores every product, supports dynamic insert / delete / display
+ * - Hash Table   : fast lookup by unique Product ID
+ * - Collision handling (choose at start):
+ *      1. Chaining          (each bucket is a linked chain)
+ *      2. Open Addressing   (linear probing + deleted markers + auto rehash)
+ * - Operations   : Add, Search, Update, Remove, Display all, Display hash table
+ * - Input validation on every entry (no crash on wrong input)
+ */
+
+#include <iostream>
+#include <string>
+#include <iomanip>
+using namespace std;
+
+// ---------------------------------------------------------------
+// Data structures
+// ---------------------------------------------------------------
+struct Product
+{
+    int id;
+    string name;
+    float price;
+    int quantity;
+
+    Product* next;      // Linked List pointer
+    Product* hashNext;  // Chaining pointer (used only in Chaining mode)
+};
+
+enum Method { CHAINING = 1, OPEN_ADDRESSING = 2 };
+
+Product* head = NULL;            // Head of the linked list
+Method method = CHAINING;        // Selected collision resolution technique
+
+int tableSize = 11;              // Hash table size (prime number)
+Product** hashTable = NULL;      // Hash table (array of Product pointers)
+int usedSlots = 0;               // Open addressing: occupied + deleted slots
+
+Product DELETED_MARKER;          // Special marker for deleted slots (open addressing)
+Product* const DELETED = &DELETED_MARKER;
+
+// ---------------------------------------------------------------
+// Input helpers (safe input, no cin mixing problems)
+// ---------------------------------------------------------------
+int readInt(const string& prompt, int minValue)
+{
+    string line;
+    while (true)
+    {
+        cout << prompt;
+        getline(cin, line);
+        try
+        {
+            size_t pos;
+            int value = stoi(line, &pos);
+            if (pos == line.size() && value >= minValue)
+                return value;
+        }
+        catch (...) {}
+        cout << "Invalid input! Enter a whole number >= " << minValue << ".\n";
+    }
+}
+
+float readFloat(const string& prompt, float minValue)
+{
+    string line;
+    while (true)
+    {
+        cout << prompt;
+        getline(cin, line);
+        try
+        {
+            size_t pos;
+            float value = stof(line, &pos);
+            if (pos == line.size() && value >= minValue)
+                return value;
+        }
+        catch (...) {}
+        cout << "Invalid input! Enter a number >= " << minValue << ".\n";
+    }
+}
+
+string readText(const string& prompt)
+{
+    string line;
+    while (true)
+    {
+        cout << prompt;
+        getline(cin, line);
+        if (!line.empty())
+            return line;
+        cout << "Input cannot be empty!\n";
+    }
+}
+
+// ---------------------------------------------------------------
+// Hash Table core
+// ---------------------------------------------------------------
+int hashFunction(int id)
+{
+    return id % tableSize;
+}
+
+void initTable(int size)
+{
+    tableSize = size;
+    hashTable = new Product*[tableSize];
+    for (int i = 0; i < tableSize; i++)
+        hashTable[i] = NULL;
+    usedSlots = 0;
+}
+
+// Insert an already-created product into the hash table
+void insertIntoHash(Product* p)
+{
+    int index = hashFunction(p->id);
+
+    if (method == CHAINING)
+    {
+        // Insert at the front of the chain
+        p->hashNext = hashTable[index];
+        hashTable[index] = p;
+    }
+    else
+    {
+        // Linear probing: find first empty or deleted slot
+        while (hashTable[index] != NULL && hashTable[index] != DELETED)
+            index = (index + 1) % tableSize;
+
+        if (hashTable[index] == NULL)
+            usedSlots++;
+
+        hashTable[index] = p;
+        p->hashNext = NULL;
+    }
+}
+
+// Search in the hash table by Product ID
+Product* findProduct(int id)
+{
+    int index = hashFunction(id);
+
+    if (method == CHAINING)
+    {
+        Product* temp = hashTable[index];
+        while (temp != NULL)
+        {
+            if (temp->id == id)
+                return temp;
+            temp = temp->hashNext;
+        }
+        return NULL;
+    }
+    else
+    {
+        for (int i = 0; i < tableSize; i++)
+        {
+            Product* slot = hashTable[index];
+
+            if (slot == NULL)                       // empty slot -> not present
+                return NULL;
+            if (slot != DELETED && slot->id == id)  // found
+                return slot;
+
+            index = (index + 1) % tableSize;
+        }
+        return NULL;
+    }
+}
+
+// Remove a product from the hash table (product itself is not deleted)
+void removeFromHash(Product* p)
+{
+    int index = hashFunction(p->id);
+
+    if (method == CHAINING)
+    {
+        Product* curr = hashTable[index];
+        Product* prev = NULL;
+
+        while (curr != NULL && curr != p)
+        {
+            prev = curr;
+            curr = curr->hashNext;
+        }
+
+        if (curr != NULL)
+        {
+            if (prev == NULL)
+                hashTable[index] = curr->hashNext;
+            else
+                prev->hashNext = curr->hashNext;
+        }
+    }
+    else
+    {
+        for (int i = 0; i < tableSize; i++)
+        {
+            if (hashTable[index] == NULL)
+                return;
+            if (hashTable[index] == p)
+            {
+                hashTable[index] = DELETED;   // mark as deleted (keeps probe chain intact)
+                return;
+            }
+            index = (index + 1) % tableSize;
+        }
+    }
+}
+
+// Open addressing: grow the table and re-insert everything using the linked list
+void rehash()
+{
+    int newSize = tableSize * 2 + 1;
+    cout << "(Hash table is getting full - resizing from " << tableSize
+         << " to " << newSize << ")\n";
+
+    delete[] hashTable;
+    initTable(newSize);
+
+    for (Product* p = head; p != NULL; p = p->next)
+        insertIntoHash(p);
+}
+
+// ---------------------------------------------------------------
+// Product operations
+// ---------------------------------------------------------------
+void printProduct(const Product* p)
+{
+    cout << "Product ID   : " << p->id << endl;
+    cout << "Product Name : " << p->name << endl;
+    cout << "Price        : " << fixed << setprecision(2) << p->price << endl;
+    cout << "Quantity     : " << p->quantity << endl;
+}
+
+void addProduct()
+{
+    int id = readInt("Enter Product ID: ", 1);
+
+    if (findProduct(id) != NULL)
+    {
+        cout << "Product ID already exists!\n";
+        return;
+    }
+
+    Product* p = new Product;
+    p->id = id;
+    p->name = readText("Enter Product Name: ");
+    p->price = readFloat("Enter Product Price: ", 0);
+    p->quantity = readInt("Enter Available Quantity: ", 0);
+    p->next = NULL;
+    p->hashNext = NULL;
+
+    // Keep load factor under 70% in open addressing
+    if (method == OPEN_ADDRESSING && (usedSlots + 1) * 10 > tableSize * 7)
+        rehash();
+
+    // Insert into Linked List (at head)
+    p->next = head;
+    head = p;
+
+    // Insert into Hash Table
+    insertIntoHash(p);
+
+    cout << "Product added successfully!\n";
+}
+
+void searchProduct()
+{
+    int id = readInt("Enter Product ID to search: ", 1);
+
+    Product* p = findProduct(id);
+
+    if (p == NULL)
+    {
+        cout << "Product not found!\n";
+        return;
+    }
+
+    cout << "\nProduct Found!\n";
+    printProduct(p);
+}
+
+void updateProduct()
+{
+    int id = readInt("Enter Product ID to update: ", 1);
+
+    Product* p = findProduct(id);
+
+    if (p == NULL)
+    {
+        cout << "Product not found!\n";
+        return;
+    }
+
+    p->name = readText("Enter New Product Name: ");
+    p->price = readFloat("Enter New Price: ", 0);
+    p->quantity = readInt("Enter New Quantity: ", 0);
+
+    cout << "Product updated successfully!\n";
+}
+
+void removeProduct()
+{
+    int id = readInt("Enter Product ID to remove: ", 1);
+
+    Product* p = findProduct(id);
+
+    if (p == NULL)
+    {
+        cout << "Product not found!\n";
+        return;
+    }
+
+    // Remove from Linked List
+    Product* curr = head;
+    Product* prev = NULL;
+
+    while (curr != NULL && curr != p)
+    {
+        prev = curr;
+        curr = curr->next;
+    }
+
+    if (prev == NULL)
+        head = curr->next;
+    else
+        prev->next = curr->next;
+
+    // Remove from Hash Table
+    removeFromHash(p);
+
+    delete p;
+
+    cout << "Product removed successfully!\n";
+}
+
+void displayProducts()
+{
+    if (head == NULL)
+    {
+        cout << "No products available.\n";
+        return;
+    }
+
+    cout << "\n--- All Products (Linked List) ---\n";
+
+    for (Product* temp = head; temp != NULL; temp = temp->next)
+    {
+        cout << endl;
+        printProduct(temp);
+    }
+}
+
+// Shows how products are placed in the hash table (useful to see collisions)
+void displayHashTable()
+{
+    cout << "\n--- Hash Table ("
+         << (method == CHAINING ? "Chaining" : "Open Addressing")
+         << ", size = " << tableSize << ") ---\n";
+
+    for (int i = 0; i < tableSize; i++)
+    {
+        cout << "[" << setw(2) << i << "] ";
+
+        if (method == CHAINING)
+        {
+            if (hashTable[i] == NULL)
+                cout << "empty";
+
+            for (Product* t = hashTable[i]; t != NULL; t = t->hashNext)
+            {
+                cout << t->id;
+                if (t->hashNext != NULL)
+                    cout << " -> ";
+            }
+        }
+        else
+        {
+            if (hashTable[i] == NULL)
+                cout << "empty";
+            else if (hashTable[i] == DELETED)
+                cout << "<deleted>";
+            else
+                cout << hashTable[i]->id << " (" << hashTable[i]->name << ")";
+        }
+
+        cout << endl;
+    }
+}
+
+// Free all memory before exit
+void cleanup()
+{
+    while (head != NULL)
+    {
+        Product* temp = head;
+        head = head->next;
+        delete temp;
+    }
+    delete[] hashTable;
+    hashTable = NULL;
+}
+
+// ---------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------
+int main()
+{
+    cout << "=== E-Commerce Product Catalog & Inventory System ===\n";
+    cout << "Select collision resolution technique:\n";
+    cout << "1. Chaining\n";
+    cout << "2. Open Addressing (Linear Probing)\n";
+
+    int m;
+    do
+    {
+        m = readInt("Enter your choice (1 or 2): ", 1);
+    } while (m != 1 && m != 2);
+
+    method = (m == 1) ? CHAINING : OPEN_ADDRESSING;
+
+    initTable(11);
+
+    int choice;
+
+    do
+    {
+        cout << "\n--- E-Commerce Inventory System ["
+             << (method == CHAINING ? "Chaining" : "Open Addressing") << "] ---\n";
+        cout << "1. Add Product\n";
+        cout << "2. Search Product\n";
+        cout << "3. Update Product\n";
+        cout << "4. Remove Product\n";
+        cout << "5. Display All Products\n";
+        cout << "6. Display Hash Table\n";
+        cout << "7. Exit\n";
+
+        choice = readInt("Enter your choice: ", 1);
+
+        switch (choice)
+        {
+            case 1: addProduct();       break;
+            case 2: searchProduct();    break;
+            case 3: updateProduct();    break;
+            case 4: removeProduct();    break;
+            case 5: displayProducts();  break;
+            case 6: displayHashTable(); break;
+            case 7: cout << "Exiting program...\n"; break;
+            default: cout << "Invalid choice!\n";
+        }
+
+    } while (choice != 7);
+
+    cleanup();
+    return 0;
+}

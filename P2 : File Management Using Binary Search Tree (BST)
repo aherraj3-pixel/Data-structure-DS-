@@ -1,0 +1,132 @@
+// Program 2: File Management Using Binary Search Tree (BST)
+// Operations: Insert, Search, Display (Inorder Traversal -> alphabetical order)
+
+#include <iostream>
+#include <string>
+using namespace std;
+
+struct File
+{
+    string name;
+    File *left, *right;
+};
+
+// Insert a file name into the BST
+File* insert(File* root, string name)
+{
+    if (root == NULL)
+    {
+        File* temp = new File;
+        temp->name = name;
+        temp->left = temp->right = NULL;
+        return temp;
+    }
+
+    if (name < root->name)
+        root->left = insert(root->left, name);
+    else if (name > root->name)
+        root->right = insert(root->right, name);
+    else
+        cout << "File already exists!\n";   // duplicate not allowed
+
+    return root;
+}
+
+// Inorder Traversal: Left -> Root -> Right (gives alphabetical order)
+void display(File* root)
+{
+    if (root == NULL)
+        return;
+
+    display(root->left);
+    cout << root->name << " ";
+    display(root->right);
+}
+
+// Search a file name in the BST
+void search(File* root, string key)
+{
+    if (root == NULL)
+    {
+        cout << "File not found!\n";
+        return;
+    }
+
+    if (root->name == key)
+        cout << "File found!\n";
+    else if (key < root->name)
+        search(root->left, key);
+    else
+        search(root->right, key);
+}
+
+// Free all nodes (postorder)
+void freeTree(File* root)
+{
+    if (root == NULL)
+        return;
+
+    freeTree(root->left);
+    freeTree(root->right);
+    delete root;
+}
+
+int main()
+{
+    File* root = NULL;
+    int choice;
+    string name;
+
+    // Default files (from the problem statement)
+    root = insert(root, "Report");
+    root = insert(root, "Assignment");
+    root = insert(root, "Project");
+    root = insert(root, "Notes");
+
+    do
+    {
+        cout << "\n===== File Management using BST =====\n";
+        cout << "1. Insert a file\n";
+        cout << "2. Search a file\n";
+        cout << "3. Display files in alphabetical order\n";
+        cout << "4. Exit\n";
+        cout << "Enter your choice: ";
+        cin >> choice;
+
+        switch (choice)
+        {
+        case 1:
+            cout << "Enter file name to insert: ";
+            cin >> name;
+            root = insert(root, name);
+            break;
+
+        case 2:
+            cout << "Enter file name to search: ";
+            cin >> name;
+            search(root, name);
+            break;
+
+        case 3:
+            if (root == NULL)
+                cout << "No files available.\n";
+            else
+            {
+                cout << "Files in Alphabetical Order: ";
+                display(root);
+                cout << endl;
+            }
+            break;
+
+        case 4:
+            cout << "Exiting program...\n";
+            break;
+
+        default:
+            cout << "Invalid choice! Try again.\n";
+        }
+    } while (choice != 4);
+
+    freeTree(root);
+    return 0;
+}

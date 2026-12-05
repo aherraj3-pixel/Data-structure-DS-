@@ -1,0 +1,103 @@
+/*
+ * Program 1: Folder Management Using Binary Tree
+ *
+ * A main folder and its subfolders are stored in a Binary Tree
+ * (maximum two subfolders per folder: left and right).
+ *
+ * Operations:
+ *   1. Create folders (nodes)
+ *   2. Display the folder structure using Preorder Traversal (Root -> Left -> Right)
+ *   3. Search for a particular folder
+ */
+
+#include <iostream>
+#include <string>
+using namespace std;
+
+// ---------------------------------------------------------------
+// Structure of a folder (node of the binary tree)
+// ---------------------------------------------------------------
+struct Folder
+{
+    string name;           // folder name
+    Folder *left, *right;  // addresses of the left and right subfolder
+};
+
+// ---------------------------------------------------------------
+// Creates a new folder node with the given name
+// ---------------------------------------------------------------
+Folder* createFolder(string name)
+{
+    Folder* newFolder = new Folder;  // create a new node in memory
+    newFolder->name = name;          // store the folder name
+    newFolder->left = NULL;          // no left subfolder initially
+    newFolder->right = NULL;         // no right subfolder initially
+    return newFolder;
+}
+
+// ---------------------------------------------------------------
+// Preorder Traversal: Root -> Left -> Right
+// ---------------------------------------------------------------
+void preorder(Folder* root)
+{
+    if (root == NULL)            // 1. if folder is NULL, return
+        return;
+
+    cout << root->name << " ";   // 2. display current folder (root first)
+    preorder(root->left);        // 3. visit left subfolder
+    preorder(root->right);       // 4. visit right subfolder
+}
+
+// ---------------------------------------------------------------
+// Search for a folder by name
+// Returns true if found, otherwise false
+// ---------------------------------------------------------------
+bool searchFolder(Folder* root, string key)
+{
+    if (root == NULL)            // 1. if folder is NULL, not found here
+        return false;
+
+    if (root->name == key)       // 2. names match -> found
+        return true;
+
+    // 3. otherwise search in the left subfolder, then the right subfolder
+    return searchFolder(root->left, key) || searchFolder(root->right, key);
+}
+
+// ---------------------------------------------------------------
+// Main function
+// ---------------------------------------------------------------
+int main()
+{
+    // Create the folder structure
+    Folder* root = createFolder("Main");
+
+    root->left  = createFolder("Documents");   // left subfolder of Main
+    root->right = createFolder("Pictures");    // right subfolder of Main
+
+    root->left->left  = createFolder("Assignments");  // left subfolder of Documents
+    root->left->right = createFolder("Notes");        // right subfolder of Documents
+
+    // Display using Preorder Traversal
+    cout << "Folder Structure (Preorder): ";
+    preorder(root);
+
+    // Search for a folder
+    string key = "Notes";
+    cout << "\n\nSearching for " << key << ": ";
+    if (searchFolder(root, key))
+        cout << "Folder found!";
+    else
+        cout << "Folder not found!";
+
+    // Search for a folder that does not exist
+    key = "Videos";
+    cout << "\nSearching for " << key << ": ";
+    if (searchFolder(root, key))
+        cout << "Folder found!";
+    else
+        cout << "Folder not found!";
+
+    cout << endl;
+    return 0;
+}
